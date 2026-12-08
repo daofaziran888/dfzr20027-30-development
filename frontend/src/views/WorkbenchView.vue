@@ -28,6 +28,11 @@
       </span>
     </p>
 
+    <div v-if="domainNotice" class="domain-notice" :data-tone="domainNotice.tone" data-testid="domain-notice">
+      <span class="notice-dot" aria-hidden="true"></span>
+      <span>{{ domainNotice.text }}</span>
+    </div>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -94,16 +99,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import {
+  allModuleRows,
   createEntry,
   downloadEntries,
   listEntries,
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
-import type { EntryRow } from '@/data/types'
+import { domainFor } from '@/domain'
+import type { EntryRow, ModuleNotice } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,20 +122,45 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
-const stats = computed(() => [
-  { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
-  {
-    label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
-  },
-])
+const stats = computed(() => {
+  const domain = domainFor(meta.key) as { statCards?: (rows: EntryRow[]) => { label: string; value: number }[] }
+  if (typeof domain.statCards === 'function') {
+    return domain.statCards(rows.value)
+  }
+  return [
+    { label: meta.metrics[0], value: total.value },
+    { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
+    {
+      label: meta.metrics[2],
+      value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
+    },
+  ]
+})
 const statusSummary = computed(() =>
   meta.statuses.map((status) => ({
     status,
     count: rows.value.filter((row) => String(row.status) === status).length,
   })),
 )
+
+// 在线状态：短时掉线时领域钩子要能区分「已有待补申请」和「本机无合规批次记录」。
+const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
+function handleConnectivity() {
+  online.value = navigator.onLine
+}
+
+const domainNotice = computed<ModuleNotice | null>(() => {
+  const domain = domainFor(meta.key) as { notice?: (r: EntryRow[], ctx: unknown) => ModuleNotice | null }
+  if (typeof domain.notice !== 'function') return null
+  const activeFilters = Object.fromEntries(
+    Object.entries(filters.value).filter(([, value]) => value.trim() !== ''),
+  )
+  return domain.notice(rows.value, {
+    filters: activeFilters,
+    online: online.value,
+    rows: allModuleRows(),
+  })
+})
 
 function resetFilters() {
   filters.value = {}
@@ -190,5 +222,14 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  window.addEventListener('online', handleConnectivity)
+  window.addEventListener('offline', handleConnectivity)
+  void reload()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('online', handleConnectivity)
+  window.removeEventListener('offline', handleConnectivity)
+})
 </script>

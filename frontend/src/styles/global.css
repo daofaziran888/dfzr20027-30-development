@@ -253,3 +253,28 @@ h2 {
 }
 .status-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .legend-item { background: #eef2f7; border-radius: 999px; padding: 2px 10px; }
+.domain-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #eef6f1;
+  color: #1d4d3c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.domain-notice .notice-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #1d4d3c;
+}
+.domain-notice[data-tone="warning"] { background: #fdf3e3; border-color: #f0d9ad; color: #8a5a12; }
+.domain-notice[data-tone="warning"] .notice-dot { background: #c47f17; }
+.domain-notice[data-tone="offline"] { background: #eef1f5; border-color: #cfd6e0; color: #475569; }
+.domain-notice[data-tone="offline"] .notice-dot { background: #64748b; }

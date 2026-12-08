@@ -15,6 +15,8 @@ import * as drill from './drill'
 import * as contact from './contact'
 import * as vehicle from './vehicle'
 import * as medicine from './medicine'
+import * as backorder from './backorder'
+import * as delivery from './delivery'
 import * as duty from './duty'
 import * as draft from './draft'
 import * as exportMod from './export'
@@ -37,6 +39,8 @@ const DOMAINS = {
   contact,
   vehicle,
   medicine,
+  backorder,
+  delivery,
   duty,
   draft,
   exportMod,

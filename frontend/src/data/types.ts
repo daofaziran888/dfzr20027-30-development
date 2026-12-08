@@ -37,3 +37,16 @@ export type OverviewResult = {
   cards: { label: string; value: number }[]
   modules: { name: string; created: number; pending: number; abnormal: number }[]
 }
+
+/** 工作台通用提示：业务解释（无合规批次原因、掉线区分、核对结论等）。 */
+export type ModuleNotice = {
+  tone: 'info' | 'warning' | 'offline'
+  text: string
+}
+
+/** 领域提示钩子的上下文：当前筛选条件、在线状态与全部模块的本机数据。 */
+export type NoticeContext = {
+  filters: Record<string, string>
+  online: boolean
+  rows: Record<string, EntryRow[]>
+}

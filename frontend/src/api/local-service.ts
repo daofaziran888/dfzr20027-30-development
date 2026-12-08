@@ -6,12 +6,29 @@ import { domainFor } from '@/domain'
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
 
+type DomainHooks = {
+  isTerminalStatus?: (status: string) => boolean
+  isAbnormalAction?: (action: string) => boolean
+  guardAction?: (row: EntryRow, action: string) => string | null
+  applyActionToRow?: (row: EntryRow, action: string) => EntryRow
+}
+
 export function moduleMeta(key: string): ModuleMeta {
   const meta = MODULE_BY_KEY.get(key)
   if (!meta) {
     throw new Error(`没有登记名为 ${key} 的业务模块`)
   }
   return meta
+}
+
+/** 供领域提示钩子使用的本机原始数据（不过滤、不分页）。 */
+export function listModuleRows(key: string): EntryRow[] {
+  return listRows(key)
+}
+
+/** 供领域提示钩子使用的全部模块本机数据。 */
+export function allModuleRows(): Record<string, EntryRow[]> {
+  return allRows()
 }
 
 export function filterRows(rows: EntryRow[], filters: Record<string, string>): EntryRow[] {
@@ -66,13 +83,26 @@ export function runAction(key: string, id: number, action: string): ActionResult
       return { ok: false, message: hold.message }
     }
   }
+  const hooks = domainFor(key) as DomainHooks
+  const guardMessage = hooks.guardAction?.(rows[index], action)
+  if (guardMessage) {
+    return { ok: false, message: guardMessage }
+  }
   const lastStatus = meta.statuses[meta.statuses.length - 1]
-  const updated: EntryRow = {
+  const terminal = hooks.isTerminalStatus
+    ? hooks.isTerminalStatus(target)
+    : target === lastStatus || target === '已确认'
+  const abnormal = hooks.isAbnormalAction
+    ? hooks.isAbnormalAction(action)
+    : NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb))
+  const base: EntryRow = {
     ...rows[index],
     status: target,
-    pending: target !== lastStatus && target !== '已确认',
-    abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)),
+    pending: !terminal,
+    abnormal,
   }
+  // 领域可在通用流转之外附带修改业务字段（如待补联累加已到数量）。
+  const updated = hooks.applyActionToRow ? hooks.applyActionToRow(base, action) : base
   const next = [...rows]
   next[index] = updated
   saveRows(key, next)
